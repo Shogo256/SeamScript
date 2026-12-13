@@ -94,6 +94,21 @@ describe("sources", () => {
     ]);
   });
 
+  it("quotes an origin as written, without the compiler's Unknown markers", () => {
+    const source = `export function listen(ws: WebSocket): void {
+  ws.addEventListener("message", (e) => {
+    const raw = JSON.parse(e.data);
+    const tick = raw as { seq: number };
+    console.log(tick.seq);
+  });
+}
+`;
+    const seam = check({ "a.seam.ts": source }).diagnostics.filter((d) => d.code === "SEAM2001");
+    expect(seam.map((d) => [d.line, d.message])).toEqual([
+      [4, "Unknown data in `raw` (from `JSON.parse(e.data)`, line 3) cannot be asserted with `as`; decode it instead (`decode T from ...`)."],
+    ]);
+  });
+
   it("lets a function take a boundary as a Decoder, without an import", () => {
     const source = `boundary Order { id: string }
 async function get<T>(b: Decoder<T>, url: string): Promise<Result<T, DecodeError>> {

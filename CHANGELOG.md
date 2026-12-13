@@ -15,6 +15,7 @@ All `@seamscript/*` packages and `create-seamscript` are released together, with
 - **Settings errors in tsconfig.json** are `error SEAM0001` (they printed as `error TS0`).
 - **`Pcm<Int16, ...>` read a `Float32Array` as bytes.** A typed array of another sample type now fails with `rule: "format"`, as `Pcm.of` already refused it.
 - **While the WASM core loads (`core: "deferred"`), `Text.nfc`, `Text.nfd` and decoding a Text field threw for ASCII.** ASCII is returned as is, as the READMEs say.
+- **A SEAM2001 message could quote compiler output** as where the data came from: ``(from `JSON.parse(__unknown(e.data))`)``. It quotes the source as written: ``(from `JSON.parse(e.data)`)``.
 - The generic SEAM1101 message lists `Bytes`, `Pcm` and `Planar`; `Pcm.of` says "an Int16Array".
 
 ### Changed

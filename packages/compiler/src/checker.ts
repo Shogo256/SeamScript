@@ -614,9 +614,30 @@ export function createChecker(ts: typeof import("typescript"), options: CheckerO
 
     // ---- Where the Unknown data is, for messages ---------------------------------------
 
+    /** `node` as the author wrote it: the compiler's Unknown markers inside it, `__unknown(e.data)`, shown as `e.data`. */
+    const written = (node: ts.Node): string => {
+      const start = node.getStart(file);
+      let text = "";
+      let at = start;
+      const visit = (n: ts.Node): void => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text.startsWith("__unknown") && n.arguments.length === 1) {
+          text += file.text.slice(at, n.getStart(file));
+          const inner = n.arguments[0]!;
+          at = inner.getStart(file);
+          visit(inner);
+          text += file.text.slice(at, inner.end);
+          at = n.end;
+          return;
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(node);
+      return text + file.text.slice(at, node.end);
+    };
+
     /** Source text on one line, shortened: messages quote it. */
     const quote = (node: ts.Node, max = 40): string => {
-      const text = node.getText(file).replace(/\s+/g, " ");
+      const text = written(node).replace(/\s+/g, " ");
       return text.length > max ? `${text.slice(0, max - 1)}…` : text;
     };
 
