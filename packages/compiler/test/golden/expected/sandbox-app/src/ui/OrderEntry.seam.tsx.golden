@@ -1,6 +1,4 @@
-import "@seamscript/core";
-import { __b, __decode, Decimal, Int64, Text } from "@seamscript/runtime";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react"; import "@seamscript/core"; import { __b, __decode, Decimal, Int64, Text } from "@seamscript/runtime";
 import { useFork } from "@seamscript/react";
 import type { SearchResult } from "../api.seam";
 import { fractionDigits, notional, price } from "../format.seam";

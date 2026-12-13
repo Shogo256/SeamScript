@@ -1,4 +1,3 @@
-import { __b, __decode, __latestFor, __unknown, Decimal, Int64, Text, Unknown, Zoned, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn } from "@seamscript/runtime";
 // The app's copy of the market, kept in step with the server.
 //
 // What the language guarantees here: every frame and every snapshot passes
@@ -15,7 +14,7 @@ import { __b, __decode, __latestFor, __unknown, Decimal, Int64, Text, Unknown, Z
 //   - No frame for `silenceMs` means the connection is dead even if no close
 //     arrived; it is dropped and reopened with backoff.
 //   - While not live, the data stays on screen but is marked stale.
-import { CoreUnavailableError } from "@seamscript/runtime";
+import { CoreUnavailableError } from "@seamscript/runtime"; import { __b, __decode, __latestFor, __unknown, Decimal, Int64, Text, Unknown, Zoned, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn } from "@seamscript/runtime";
 import { Envelope, type Hello, type Heartbeat, type Instrument, type Order, type OrderEvent, ServerMessage, Snapshot, type Tick } from "./api.seam";
 import { describe, describeProblem, getJson } from "./http.seam";
 

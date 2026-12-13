@@ -1,5 +1,4 @@
-import { Int64 } from "@seamscript/runtime";
-import { createContext, useContext, useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react"; import { Int64 } from "@seamscript/runtime";
 import type { Feed } from "../feed.seam";
 
 export const FeedContext = createContext<Feed | null>(null);

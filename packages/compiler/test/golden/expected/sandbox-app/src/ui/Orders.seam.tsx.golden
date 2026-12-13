@@ -1,5 +1,4 @@
-import { Int64 } from "@seamscript/runtime";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react"; import { Int64 } from "@seamscript/runtime";
 import { useFork } from "@seamscript/react";
 import type { Fill } from "../api.seam";
 import { clock, int, preview, price, statusLabel } from "../format.seam";

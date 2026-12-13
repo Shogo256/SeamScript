@@ -1,6 +1,5 @@
-import { __unknown, __unknownAsync } from "@seamscript/runtime";
 // Each flow error once (the SEAM2xxx codes), and TypeScript's own on Unknown.
-import { Order } from "./shapes.seam";
+import { Order } from "./shapes.seam"; import { __unknown, __unknownAsync } from "@seamscript/runtime";
 
 declare function launder<T>(x: T): any;
 

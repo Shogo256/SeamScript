@@ -1,7 +1,5 @@
-import "@seamscript/core";
-import { __b, __decode, __decodeJson, __unknown, __unknownAsync, Decimal, Text, Unknown, fetch } from "@seamscript/runtime";
 // Every kind of decode target, `from json`, and the results used after the check.
-import { Order, PaymentEvent } from "./shapes.seam";
+import { Order, PaymentEvent } from "./shapes.seam"; import "@seamscript/core"; import { __b, __decode, __decodeJson, __unknown, __unknownAsync, Decimal, Text, Unknown, fetch } from "@seamscript/runtime";
 
 export async function load(id: string): Promise<string> {
   const res = await fetch(`/orders/${id}`);

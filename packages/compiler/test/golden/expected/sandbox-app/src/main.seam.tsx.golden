@@ -1,5 +1,4 @@
-import { __b, __decode, __unknown } from "@seamscript/runtime";
-import { StrictMode } from "react";
+import { StrictMode } from "react"; import { __b, __decode, __unknown } from "@seamscript/runtime";
 import { createRoot } from "react-dom/client";
 import { coreState } from "./core-state.seam";
 import { Feed } from "./feed.seam";

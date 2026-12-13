@@ -1,5 +1,4 @@
-import { __b, __decode, __unknown, Pcm, type Decoder as __Decoder, type ObjectDecoder as __ObjectDecoder, type Bytes, type DecodeError } from "@seamscript/runtime";
-import captureUrl from "./capture.worklet.seam.ts?worker&url";
+import captureUrl from "./capture.worklet.seam.ts?worker&url"; import { __b, __decode, __unknown, Pcm, type Decoder as __Decoder, type ObjectDecoder as __ObjectDecoder, type Bytes, type DecodeError } from "@seamscript/runtime";
 
 const RATE = 16000;
 /** Frames per WebSocket message: 20 ms. */

@@ -1,6 +1,4 @@
-import "@seamscript/core";
-import { __b, Decimal, Int64, Text, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime";
-export type Order = {
+import "@seamscript/core"; import { __b, Decimal, Int64, Text, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime"; export type Order = {
   id: Int64,
   memo: Text<"NFC">,
   total: Decimal,

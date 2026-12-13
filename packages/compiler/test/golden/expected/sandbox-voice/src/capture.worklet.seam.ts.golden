@@ -1,8 +1,7 @@
-import { __b, __decode, __unknownEach, type Decoder as __Decoder, type Planar } from "@seamscript/runtime";
 // Runs on the audio thread: hands each block of microphone input to the page.
 
 // One input of `process`: mono, since the node mixes its input down to one channel.
-type Block = Planar<"float32", 1>;
+import { __b, __decode, __unknownEach, type Decoder as __Decoder, type Planar } from "@seamscript/runtime"; type Block = Planar<"float32", 1>;
 const Block: __Decoder<Block> = __b.planar("float32", 1);
 
 class Capture extends AudioWorkletProcessor {

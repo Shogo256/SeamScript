@@ -1,11 +1,10 @@
-import { Unknown, fetch, type DecodeError, type Result } from "@seamscript/runtime";
 // fetch with every failure as a value. The body is parsed here, once, with
 // res.json(), whose SyntaxError on a body that is not JSON at all is caught and
 // reported like any other problem; callers decode the parsed body with the
 // boundary they expect. (A caller that decodes the body itself would read
 // res.text() and use `decode T from json text`, which returns malformed JSON as
 // a DecodeError.)
-import { err, ok, type SeamResponse } from "@seamscript/runtime";
+import { err, ok, type SeamResponse } from "@seamscript/runtime"; import { Unknown, fetch, type DecodeError, type Result } from "@seamscript/runtime";
 
 export type HttpProblem =
   | { readonly kind: "network"; readonly message: string }

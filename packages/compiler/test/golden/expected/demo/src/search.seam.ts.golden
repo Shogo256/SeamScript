@@ -1,5 +1,4 @@
-import { __decode, __latestFor, fetch, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn } from "@seamscript/runtime";
-import { SearchResult } from "./api.seam";
+import { SearchResult } from "./api.seam"; import { __decode, __latestFor, fetch, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn } from "@seamscript/runtime";
 import type { Screen } from "./screen";
 
 // The same feature. `latest` turns every answer but the newest one into Stale.

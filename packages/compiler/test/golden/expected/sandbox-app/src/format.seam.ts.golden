@@ -1,10 +1,8 @@
-import "@seamscript/core";
-import { Decimal, Int64, Text, Zoned } from "@seamscript/runtime";
 // Display formatting. Prices stay Decimal until the last step; times are shown
 // in Japan time whatever offset the server wrote them in.
 
 /** Number of fraction digits of a tick size: "0.1" → 1, "5" → 0. */
-export function fractionDigits(tick: Decimal): number {
+import "@seamscript/core"; import { Decimal, Int64, Text, Zoned } from "@seamscript/runtime"; export function fractionDigits(tick: Decimal): number {
   const dot = tick.indexOf(".");
   return dot < 0 ? 0 : tick.length - dot - 1;
 }

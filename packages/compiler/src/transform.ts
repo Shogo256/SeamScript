@@ -357,11 +357,17 @@ export function transform(source: string, fileName: string, options: TransformOp
     ...(specifiers.length > 0 ? [`import { ${specifiers.join(", ")} } from "${RUNTIME_MODULE}";`] : []),
   ];
   if (imports.length > 0) {
-    const lines = imports.join("\n");
-    // After a hashbang and directive prologue ("use client"), which must stay first.
-    const after = program.directives.at(-1) ?? program.interpreter;
-    if (after) s.appendLeft(end(after), `\n${lines}`);
-    else s.prepend(`${lines}\n`);
+    // On a line that is already there, so every line keeps its number: a bundler that
+    // reports a place in the compiled module without its source map (esbuild, for an
+    // import it cannot resolve) still points at the right line. After the first
+    // statement when it is an import; otherwise before the first statement, which keeps
+    // a hashbang and a directive prologue ("use client") first.
+    const text = imports.join(" ");
+    const first = program.body[0];
+    if (first?.type === "ImportDeclaration") s.appendLeft(end(first), ` ${text}`);
+    else if (first !== undefined && start(first) > 0) s.appendLeft(start(first), `${text} `);
+    else if (first !== undefined) s.prepend(`${text} `);
+    else s.append(`${source.endsWith("\n") || source === "" ? "" : "\n"}${text}\n`);
   }
 
   const code = s.toString();

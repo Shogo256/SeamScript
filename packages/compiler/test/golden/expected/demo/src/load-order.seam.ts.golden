@@ -1,5 +1,4 @@
-import { Int64, fetch } from "@seamscript/runtime";
-import type { Order } from "./api.seam";
+import type { Order } from "./api.seam"; import { Int64, fetch } from "@seamscript/runtime";
 import type { Screen } from "./screen";
 
 // Bug 1, written exactly as in the TypeScript version. SeamScript rejects it:

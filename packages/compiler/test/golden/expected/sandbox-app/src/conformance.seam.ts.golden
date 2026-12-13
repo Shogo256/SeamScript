@@ -1,10 +1,8 @@
-import "@seamscript/core";
-import { __b, __decode, __unknownAsync, Text, fetch } from "@seamscript/runtime";
 // Unicode's conformance data, run through Text in this browser, next to the
 // browser's own Intl.Segmenter and String.prototype.normalize. The data files are
 // served from /ucd/ (packages/core/.ucd, fetched with their SHA-256 checked).
 
-interface Report {
+import "@seamscript/core"; import { __b, __decode, __unknownAsync, Text, fetch } from "@seamscript/runtime"; interface Report {
   readonly unicode: string | null;
   readonly deterministic: boolean;
   readonly grapheme: { total: number; text: string[]; intl: string[] };

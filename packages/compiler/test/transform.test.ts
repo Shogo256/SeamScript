@@ -15,7 +15,7 @@ afterAll(cleanup);
 describe("boundary", () => {
   it("emits the type and its decoder", () => {
     expect(code("boundary Point { x: number, y: number }")).toBe(
-      'import { __b, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime";\n' +
+      'import { __b, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime"; ' +
         "type Point = { x: number, y: number };\n" +
         "const Point: __ObjectDecoder<Point> = __b.object<Point>({\n  x: __b.number,\n  y: __b.number,\n});",
     );
@@ -321,7 +321,7 @@ describe("latest", () => {
 describe("runtime import", () => {
   it("imports only the runtime names the file uses and does not bind itself", () => {
     const out = code("const t: Text<NFC> = Text.nfc(s);\nconst n: Int64 = 1n;\nlet r: Result<1, 2>;\nfetch(u);");
-    expect(out.split("\n")[0]).toBe('import { Int64, Text, fetch, type Result } from "@seamscript/runtime";');
+    expect(out.split("\n")[0]).toBe('import { Int64, Text, fetch, type Result } from "@seamscript/runtime"; const t: Text<"NFC"> = Text.nfc(s);');
   });
 
   it("does not import names the file binds or uses only as property names", () => {
@@ -333,13 +333,23 @@ describe("runtime import", () => {
 
   it("goes after a hashbang and directives", () => {
     const out = code('#!/usr/bin/env node\n"use client";\nfetch(u);');
-    expect(out).toBe('#!/usr/bin/env node\n"use client";\nimport { fetch } from "@seamscript/runtime";\nfetch(u);');
+    expect(out).toBe('#!/usr/bin/env node\n"use client";\nimport { fetch } from "@seamscript/runtime"; fetch(u);');
+  });
+
+  it("adds no line, so a bundler that reports a place without the source map gets the line right", () => {
+    const source = 'import { Order } from "./order.seam";\n\nconst r = decode Order from json t;\nconsole.log(Text.nfc("x"));\n';
+    const out = transform(source, "a.seam.ts", { production: true }).code;
+    expect(out.split("\n")).toHaveLength(source.split("\n").length);
+    // After the file's first import, which keeps its columns.
+    expect(out.split("\n")[0]).toBe('import { Order } from "./order.seam"; import "@seamscript/core"; import { __decodeJson, Text } from "@seamscript/runtime";');
+    expect(out.split("\n")[3]).toBe('console.log(Text.nfc("x"));');
+    expect(code("// a comment\n\nfetch(u);")).toBe('// a comment\n\nimport { fetch } from "@seamscript/runtime"; fetch(u);');
   });
 
   it("imports the WASM core in production output of files that use Text at run time", () => {
     expect(run("Text.nfc(u);", "a.seam.ts").code).not.toContain("@seamscript/core");
     expect(transform('"use client";\nText.nfc(u);', "a.seam.ts", { production: true }).code).toBe(
-      '"use client";\nimport "@seamscript/core";\nimport { Text } from "@seamscript/runtime";\nText.nfc(u);',
+      '"use client";\nimport "@seamscript/core"; import { Text } from "@seamscript/runtime"; Text.nfc(u);',
     );
     // A boundary with a Text field, and a decode of Text, normalize at run time.
     expect(transform("boundary M { memo: Text<NFC> }", "a.seam.ts", { production: true }).code).toMatch(/^import "@seamscript\/core";/);

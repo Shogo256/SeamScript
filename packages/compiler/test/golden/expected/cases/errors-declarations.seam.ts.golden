@@ -1,6 +1,5 @@
-import { __b, __latestFor, Int64, Pcm, Text, type Decoder as __Decoder, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn, type ObjectDecoder as __ObjectDecoder, type Planar } from "@seamscript/runtime";
 // Each declaration error once (the SEAM1xxx codes).
-import { ok } from "@seamscript/runtime";
+import { ok } from "@seamscript/runtime"; import { __b, __latestFor, Int64, Pcm, Text, type Decoder as __Decoder, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn, type ObjectDecoder as __ObjectDecoder, type Planar } from "@seamscript/runtime";
 type Plain = { a: string };
 interface Shape { b: number }
 

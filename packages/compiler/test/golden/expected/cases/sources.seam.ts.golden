@@ -1,6 +1,5 @@
-import { __b, __decode, __unknown, __unknownAsync, __unknownEach, fetch, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime";
 // Where outside data enters: the lib's sources, the project's own, and an AudioWorklet's inputs.
-import { MicChunk, Quantum } from "./shapes.seam";
+import { MicChunk, Quantum } from "./shapes.seam"; import { __b, __decode, __unknown, __unknownAsync, __unknownEach, fetch, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime";
 
 declare const NativeBridge: { receive(): string };
 declare function readConfig(): Promise<object>;

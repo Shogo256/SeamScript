@@ -1,5 +1,4 @@
-import { Int64 } from "@seamscript/runtime";
-import { useState } from "react";
+import { useState } from "react"; import { Int64 } from "@seamscript/runtime";
 import type { CoreState } from "../core-state.seam";
 import type { Feed } from "../feed.seam";
 import { FeedContext } from "./hooks.seam";

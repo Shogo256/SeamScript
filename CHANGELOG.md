@@ -2,6 +2,12 @@
 
 All `@seamscript/*` packages and `create-seamscript` are released together, with one version number. Releases are on GitHub: https://github.com/Shogo256/SeamScript/releases
 
+## Unreleased
+
+### Fixed
+
+- **esbuild named the wrong line** for an import it could not resolve or for the module importing a file that failed to compile: the imports the compiler adds went on new lines at the top. They now go on the line of the file's first import (or of its first statement), so no line moves.
+
 ## 0.1.4
 
 ### Fixed

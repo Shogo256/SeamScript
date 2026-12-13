@@ -1,6 +1,4 @@
-import "@seamscript/core";
-import { Text } from "@seamscript/runtime";
-export type CoreState =
+import "@seamscript/core"; import { Text } from "@seamscript/runtime"; export type CoreState =
   /** Production: the WASM core is installed. */
   | { readonly kind: "wasm"; readonly unicode: string }
   /** Development: Text runs on the browser's own ICU. */

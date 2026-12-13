@@ -1,6 +1,5 @@
-import { __b, __decode, __latestFor, Text, fetch, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn, type Stale as __Stale, type DecodeError, type Result } from "@seamscript/runtime";
 // latest functions: plain, with an AbortSignal, generic, and a fork.
-import { Order } from "./shapes.seam";
+import { Order } from "./shapes.seam"; import { __b, __decode, __latestFor, Text, fetch, type LatestArgs as __LatestArgs, type LatestReturn as __LatestReturn, type Stale as __Stale, type DecodeError, type Result } from "@seamscript/runtime";
 import { ok } from "@seamscript/runtime";
 
 export function search(...args: __LatestArgs<typeof search__impl, true>): __LatestReturn<typeof search__impl> {

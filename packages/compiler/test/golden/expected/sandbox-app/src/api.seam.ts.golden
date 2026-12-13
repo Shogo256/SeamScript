@@ -1,9 +1,7 @@
-import "@seamscript/core";
-import { __b, Decimal, Int64, Text, Zoned, type Decoder as __Decoder, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime";
 // Everything the backend sends or receives. Each boundary is both the type and
 // its decoder; nothing from the network reaches the app without passing one.
 
-export type Instrument = {
+import "@seamscript/core"; import { __b, Decimal, Int64, Text, Zoned, type Decoder as __Decoder, type ObjectDecoder as __ObjectDecoder } from "@seamscript/runtime"; export type Instrument = {
   id: Int64,
   symbol: string,
   name: Text<"NFC">,

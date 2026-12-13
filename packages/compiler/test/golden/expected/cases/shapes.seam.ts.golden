@@ -1,8 +1,6 @@
-import "@seamscript/core";
-import { __b, Decimal, Int64, Pcm, Text, Zoned, type Decoder as __Decoder, type ObjectDecoder as __ObjectDecoder, type Bytes, type Planar } from "@seamscript/runtime";
 // Boundaries of every shape: fields of each type, optional and nullable fields,
 // arrays, nested and recursive boundaries, a union boundary, alias boundaries.
-import { Customer } from "./customer.seam";
+import { Customer } from "./customer.seam"; import "@seamscript/core"; import { __b, Decimal, Int64, Pcm, Text, Zoned, type Decoder as __Decoder, type ObjectDecoder as __ObjectDecoder, type Bytes, type Planar } from "@seamscript/runtime";
 
 export type Line = {
   sku: string,
