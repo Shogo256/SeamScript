@@ -2,7 +2,7 @@
 
 All `@seamscript/*` packages and `create-seamscript` are released together, with one version number. Releases are on GitHub: https://github.com/Shogo256/SeamScript/releases
 
-## Unreleased
+## 0.1.4
 
 ### Fixed
 
@@ -20,7 +20,7 @@ All `@seamscript/*` packages and `create-seamscript` are released together, with
 
 ### Changed
 
-- The VS Code extension (`seamscript-0.1.3.vsix`) and the `seamscript-core` crate carry the release's version.
+- The VS Code extension (`seamscript-0.1.4.vsix`) and the `seamscript-core` crate carry the release's version.
 
 ## 0.1.3
 

@@ -63,8 +63,8 @@ To use them in a project outside this repository, pack them as tarballs and crea
 
 ```bash
 node scripts/release-tarballs.mjs --base file:vendor/   # writes release/v<version>/*.tgz
-npx file:$PWD/release/v0.1.3/create-seamscript-0.1.3.tgz my-app
-mkdir my-app/vendor && cp release/v0.1.3/seamscript-*.tgz my-app/vendor/
+npx file:$PWD/release/v0.1.4/create-seamscript-0.1.4.tgz my-app
+mkdir my-app/vendor && cp release/v0.1.4/seamscript-*.tgz my-app/vendor/
 cd my-app && npm install && npm run check && npm run build
 ```
 
@@ -253,7 +253,7 @@ ws.onclose = () => captions.reset();           // a reconnect starts a new numbe
 
 ### Editors
 
-- **VS Code**: install the extension (`packages/vscode`). `yarn build` produces `packages/vscode/dist/seamscript-0.1.3.vsix`; install it with `code --install-extension`.
+- **VS Code**: install the extension (`packages/vscode`). `yarn build` produces `packages/vscode/dist/seamscript-0.1.4.vsix`; install it with `code --install-extension`.
 - **Other editors that use tsserver**: add `"plugins": [{ "name": "@seamscript/ts-plugin" }]` to `tsconfig.json`.
 
 Completion, hover types, go to definition, rename, and both TypeScript and SeamScript diagnostics work through `boundary` and `decode`. Every SeamScript message says how to fix it, and the mechanical fixes are quick fixes: decoding a value assigned to a typed variable (`const o: Order = JSON.parse(s)` becomes `const o = decode Order from JSON.parse(s)`), `Text.length(t)` and `Text.at(t, i)` for code-unit access, `Order.encode(o)` inside `JSON.stringify`, and `AbortSignal` for a latest function's signal parameter.
