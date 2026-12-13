@@ -10,10 +10,10 @@
     "check": "seamc check -p tsconfig.json"
   },
   "dependencies": {
-    "@seamscript/runtime": "0.1.4"
+    "@seamscript/runtime": "0.1.5"
   },
   "devDependencies": {
-    "@seamscript/compiler": "0.1.4",
+    "@seamscript/compiler": "0.1.5",
     "typescript": "5.9.3",
     "vite": "8.3.4"
   }

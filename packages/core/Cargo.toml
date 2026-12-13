@@ -1,6 +1,6 @@
 [package]
 name = "seamscript-core"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Grapheme segmentation and normalization for SeamScript's Text, shared by the browser (WASM) and native backends"
 license = "MIT"

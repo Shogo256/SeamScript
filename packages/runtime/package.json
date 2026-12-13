@@ -1,6 +1,6 @@
 {
   "name": "@seamscript/runtime",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Runtime library for SeamScript: boundary decoders, latest, Text / Int64 / Decimal / Zoned",
   "keywords": [
     "seamscript",
