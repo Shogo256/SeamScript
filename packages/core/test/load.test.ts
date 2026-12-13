@@ -20,8 +20,9 @@ describe("loading", () => {
     const { runtime, load } = await fresh();
     await expect(load.install(new Uint8Array([0, 97, 115, 109, 9, 9]))).resolves.toBeUndefined();
     expect(runtime.Text.status).toBe("failed");
-    expect(() => runtime.Text.nfc("x")).toThrow(runtime.CoreUnavailableError);
-    // Decoding data without Text still works.
+    expect(() => runtime.Text.nfc("é")).toThrow(runtime.CoreUnavailableError);
+    // ASCII is its own NFC, and data without Text decodes as before.
+    expect(runtime.Text.nfc("x")).toBe("x");
     expect(runtime.__decode(runtime.__b.int64, 1)).toEqual({ ok: true, value: 1n });
   });
 });
