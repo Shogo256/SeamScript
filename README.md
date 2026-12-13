@@ -44,7 +44,7 @@ If you cast the result of `res.json()` with `as Order`, assign it to a `string` 
 |---|---|
 | `boundary Name { ... }` / `boundary Name = A \| B` / `boundary Name = Type` | Declares the type of data that crosses the boundary and its checker (decoder) at the same time. A field's type can be followed by constraints: `matches /re/`, `minLength N`, `maxLength N`, `in A..B`. `Name.encode(value)` also turns a value into the form you send |
 | `decode T from v` / `decode T from json text` | Checks `v` and returns `Result<T, DecodeError>`. Never throws. With `json`, it parses the text first, and malformed JSON is a `DecodeError` too |
-| `latest async function` | Returns only the result of the most recent call. Older calls become `Stale`, and they are aborted if the function has an `AbortSignal` parameter |
+| `latest async function` | Returns only the result of the most recent call. Older calls become `Stale`, and they are aborted if the function has an `AbortSignal` parameter (callers leave it out). Its body returns a `Result` (`ok(...)`, `err(...)` or a decode result), so a value is told apart from `Stale` |
 | `Unknown` | The type of data from outside. Its only exit is `decode` |
 | `Text<NFC \| NFD>`, `Int64`, `Decimal`, `Zoned` | Boundary types. At runtime they are plain strings or bigints, so they work directly with `===` and in JSX |
 | `Bytes`, `Pcm<Int16 \| Float32, Rate, Channels>`, `Planar<Float32, Channels>` | Binary boundary types: bytes, interleaved PCM audio (plain or WAV), and planar audio (an AudioWorklet's input). At runtime a `Uint8Array`, and an object holding typed arrays |
@@ -57,6 +57,15 @@ SeamScript is not published on npm yet (the `@seamscript` scope has not been cla
 
 ```bash
 nix-shell --run 'yarn install --frozen-lockfile && yarn build'
+```
+
+To use them in a project outside this repository, pack them as tarballs and create the app from those:
+
+```bash
+node scripts/release-tarballs.mjs --base file:vendor/   # writes release/v<version>/*.tgz
+npx file:$PWD/release/v0.1.3/create-seamscript-0.1.3.tgz my-app
+mkdir my-app/vendor && cp release/v0.1.3/seamscript-*.tgz my-app/vendor/
+cd my-app && npm install && npm run check && npm run build
 ```
 
 The toolchain (Node 24, TypeScript 5.9, Rust with wasm32) is defined in `shell.nix`. Without nix, you need Node 22.18 or later (24.11 or later on the 24 line, as Babel 8 requires), yarn 1, and Rust with `rustup target add wasm32-unknown-unknown` already run.
@@ -91,7 +100,7 @@ export default { plugins: [seamscript()] };
 esbuild, Rollup, Rolldown, webpack, Rspack, Rsbuild, Bun:
 
 ```ts
-import { esbuild, rollup, rolldown, webpack, rspack } from "@seamscript/compiler/unplugin";
+import { esbuild, rollup, rolldown, webpack, rspack, rsbuild, bun } from "@seamscript/compiler/unplugin";
 // e.g. plugins: [esbuild()] for esbuild, plugins: [webpack()] for webpack
 ```
 
@@ -113,7 +122,7 @@ The common web APIs are sources already. Declare your own in `tsconfig.json`, as
 }
 ```
 
-With `"externalAny": "unknown"`, a value whose declared type is `any` in a package's type declarations (`axios`'s `response.data`, for example) is reported where it is used, with a quick fix that decodes it.
+With `"externalAny": "unknown"`, a value whose declared type is `any` in a package's type declarations (`axios`'s `response.data`, for example) is reported where it is used, with a quick fix that decodes it. Naming the type instead (`axios.get<User>(url)`, or `const r: AxiosResponse<User> = await axios.get(url)`) is reported too: a type parameter the library defaults to `any` only asserts what the data is.
 
 ### Passing boundaries and outside data around
 
@@ -185,6 +194,7 @@ ws.send(Chunk.encode(Pcm.of("int16", 16000, 1, samples)));   // the little-endia
 - Float32 samples that are NaN or infinite fail (`rule: "nonFinite"`), as does a byte count that isn't a whole number of frames (`"frameAlignment"`).
 - A WAV header is checked against the declaration (`"format"`, `"sampleRate"`, `"channels"`). **Plain PCM bytes carry no sample rate or channel count**: for them the declared ones are assumed, and only the alignment and length can be checked. To have the rate checked, send WAV, or send the rate in a JSON boundary next to the audio.
 - `Planar` wraps the arrays without copying them. The audio thread reuses them after `process` returns, so copy what you keep (`channels[0].slice()`). Before an input is connected it has no channels, and the decode fails with `rule: "channels"`.
+- Bytes are an ArrayBuffer, a `Uint8Array` / `Int8Array` / `Uint8ClampedArray` or a `DataView`. Any other typed array must be the declared format's: a `Float32Array` given to `Pcm<Int16, ...>` fails with `rule: "format"` rather than being read as bytes.
 - Int16 samples are little-endian, as in WAV. Bytes at an odd offset are copied; aligned ones are viewed in place.
 
 In an AudioWorklet, the first parameter of `process` in a class that extends `AudioWorkletProcessor` is outside data: `inputs[0]` is `Unknown` until decoded. `MediaStreamTrack.getSettings()` is a source too, since a device may not deliver what was asked for (16 kHz requested, 48 kHz delivered).
@@ -228,18 +238,22 @@ const captions = ChunkStream.of(Caption, {
   if (event.kind === "chunk") show(event.value);
   else if (event.kind === "invalid") report(event.error);   // failed its boundary: always reported
 });
-ws.onmessage = (e) => captions.push(e.data);   // takes Unknown
+ws.onmessage = (e) => {
+  const text = decode string from e.data;      // a text frame
+  if (text.ok) captions.push(JSON.parse(text.value));   // push takes Unknown: each chunk is decoded as a Caption
+};
 ws.onclose = () => captions.reset();           // a reconnect starts a new numbering
 ```
 
 - **Gaps.** When a number is missing and later ones are here, the later ones are held for `gap.wait` ms (default 0: skip at once), then the gap is skipped. `then: "error"` also reports it as a `gap` event with the range. Holding more than `maxBuffer` chunks skips the oldest gap at once (`reason: "overflow"`).
+- **The first number.** Without `first`, the stream starts at the first number it receives: if chunk 2 arrives before chunk 1, numbering starts at 2 and chunk 1 is then a duplicate. Give `first: 0` (or whatever the sender starts at) when that matters.
 - **Duplicates and late chunks.** A number already delivered or held is a duplicate; a number that was skipped and arrives after all is late. Both are dropped by default, counted in `captions.stats`, and reported as events only with `"error"`, so resent chunks after a reconnect don't flood the app with errors.
 - **What it guarantees**: delivered numbers strictly increase, a skipped number is never delivered later, and with nothing lost and no gap skipped, everything is delivered. A TLA+ model checks these under reordering, duplication and loss (`packages/runtime/spec/chunkstream.tla`).
 - Over one WebSocket on TCP, frames already arrive in order; a stream matters where chunks are resent after a reconnect, or come over more than one connection.
 
 ### Editors
 
-- **VS Code**: install the extension (`packages/vscode`). `yarn build` produces `packages/vscode/dist/seamscript-0.0.0.vsix`; install it with `code --install-extension`.
+- **VS Code**: install the extension (`packages/vscode`). `yarn build` produces `packages/vscode/dist/seamscript-0.1.3.vsix`; install it with `code --install-extension`.
 - **Other editors that use tsserver**: add `"plugins": [{ "name": "@seamscript/ts-plugin" }]` to `tsconfig.json`.
 
 Completion, hover types, go to definition, rename, and both TypeScript and SeamScript diagnostics work through `boundary` and `decode`. Every SeamScript message says how to fix it, and the mechanical fixes are quick fixes: decoding a value assigned to a typed variable (`const o: Order = JSON.parse(s)` becomes `const o = decode Order from JSON.parse(s)`), `Text.length(t)` and `Text.at(t, i)` for code-unit access, `Order.encode(o)` inside `JSON.stringify`, and `AbortSignal` for a latest function's signal parameter.
@@ -271,7 +285,7 @@ Completion, hover types, go to definition, rename, and both TypeScript and SeamS
   if (Text.status === "failed") showError();
   ```
 
-- **Parse JSON inside decode.** `res.json()` and `JSON.parse` throw on malformed input; `decode T from json text` returns it as a `DecodeError` (`expected: "JSON"`) like any other bad input.
+- **Parse JSON inside decode.** `res.json()` and `JSON.parse` throw on malformed input; `decode T from json text` returns it as a `DecodeError` (`expected: "JSON"`) like any other bad input. `JSON.parse` with a reviver is an error (SEAM2001): the reviver receives every parsed value unchecked. Convert values after decoding instead.
 
   ```ts
   const r = decode Order from json await res.text();

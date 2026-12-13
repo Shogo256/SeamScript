@@ -1,4 +1,4 @@
-packages/compiler/test/golden/cases/errors-declarations.seam.ts(7,6): error SEAM1101: `() => void` cannot cross a boundary. Allowed: string, number, boolean, null, Int64, Decimal, Zoned, Text<NFC|NFD>, string or number literals, boundary names, T[], T | null.
+packages/compiler/test/golden/cases/errors-declarations.seam.ts(7,6): error SEAM1101: `() => void` cannot cross a boundary. Allowed: string, number, boolean, null, Int64, Decimal, Zoned, Text<NFC|NFD>, Bytes, Pcm, Planar, string or number literals, boundary names, T[], T | null.
 packages/compiler/test/golden/cases/errors-declarations.seam.ts(8,6): error SEAM1101: any would let unchecked data through the boundary; give the field its actual type, or a boundary of its own for nested data.
 packages/compiler/test/golden/cases/errors-declarations.seam.ts(9,6): error SEAM1101: undefined cannot arrive from outside; mark the field optional with `name?:` instead.
 packages/compiler/test/golden/cases/errors-declarations.seam.ts(10,6): error SEAM1101: Nested object types need a boundary of their own; declare one and refer to it by name.

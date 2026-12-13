@@ -1,6 +1,9 @@
-// fetch with every failure as a value. decode only checks the shape of data that
-// parsed; a body that is not JSON at all makes res.json() throw, so that is
-// caught here and reported like any other problem.
+// fetch with every failure as a value. The body is parsed here, once, with
+// res.json(), whose SyntaxError on a body that is not JSON at all is caught and
+// reported like any other problem; callers decode the parsed body with the
+// boundary they expect. (A caller that decodes the body itself would read
+// res.text() and use `decode T from json text`, which returns malformed JSON as
+// a DecodeError.)
 import { err, ok, type SeamResponse } from "@seamscript/runtime";
 
 export type HttpProblem =

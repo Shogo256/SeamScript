@@ -2,6 +2,25 @@
 
 All `@seamscript/*` packages and `create-seamscript` are released together, with one version number. Releases are on GitHub: https://github.com/Shogo256/SeamScript/releases
 
+## Unreleased
+
+### Fixed
+
+- **`JSON.parse` with a reviver let outside data through unchecked.** The reviver receives every parsed value as `any`. It is now SEAM2001: parse without one and convert values after decoding.
+- **A type argument on a library's `any` default let outside data through.** `get<Customer>(url)`, or `const r: Res<Customer> = await get(url)`, where the library declares `get<T = any>`, named the type of unchecked data without a decode. It is now SEAM2005, like using the `any` itself; a type parameter determined by an argument (`post<T = any>(url, body: T)`) is not affected.
+- **`signal?: AbortSignal` made a latest function impossible to call** (every call was TS2345 against `never`). An optional or defaulted AbortSignal parameter now works like a required one.
+- **A latest function that returns something other than a Result** is SEAM1401, saying what it returns, instead of three TypeScript errors about the generated wrapper.
+- **`const { PORT } = process.env`** is SEAM2004 with a hint, instead of TS2339 on `Unknown`.
+- **`Date` and other lib types in a boundary** are SEAM1101 saying what to declare instead (`Zoned` for `Date`), instead of TS2740. A union decode target's message is about decode targets.
+- **Settings errors in tsconfig.json** are `error SEAM0001` (they printed as `error TS0`).
+- **`Pcm<Int16, ...>` read a `Float32Array` as bytes.** A typed array of another sample type now fails with `rule: "format"`, as `Pcm.of` already refused it.
+- **While the WASM core loads (`core: "deferred"`), `Text.nfc`, `Text.nfd` and decoding a Text field threw for ASCII.** ASCII is returned as is, as the READMEs say.
+- The generic SEAM1101 message lists `Bytes`, `Pcm` and `Planar`; `Pcm.of` says "an Int16Array".
+
+### Changed
+
+- The VS Code extension (`seamscript-0.1.3.vsix`) and the `seamscript-core` crate carry the release's version.
+
 ## 0.1.3
 
 ### Added

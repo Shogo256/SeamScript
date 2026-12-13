@@ -289,6 +289,11 @@ export function transform(source: string, fileName: string, options: TransformOp
     const hasSignal =
       lastTypeNode?.type === "TSTypeReference" && lastTypeNode.typeName.type === "Identifier" && lastTypeNode.typeName.name === "AbortSignal";
     const options = hasSignal ? `, { signal: ${fn.params.length - 1} }` : "";
+    // An optional or defaulted signal stays in the wrapper's parameter type as an
+    // optional `undefined` (a tuple type can't drop an optional last element), which
+    // the implementation's typed line doesn't list: the wrapper replaces it anyway.
+    const optionalSignal = hasSignal && ((last!.type === "Identifier" && last!.optional === true) || last!.type === "AssignmentPattern");
+    const forwarded = optionalSignal ? "args as never" : "args";
     // A generic function keeps its type parameters: the wrapper declares the same
     // ones and refers to the implementation instantiated with them (`typeof f__impl<T>`),
     // or Parameters<> and ReturnType<> would instantiate them as unknown. Copied text
@@ -310,7 +315,7 @@ export function transform(source: string, fileName: string, options: TransformOp
       `function ${name}${typeParams}(...args: __LatestArgs<typeof ${implRef}, ${hasSignal}>): ${returnType} {\n` +
         // apply() rather than a spread: the checker forbids spreading Unknown data, and
         // a latest function may legitimately take Unknown arguments.
-        `  return __latestFor(${implRef}${options}).apply(undefined, args);\n` +
+        `  return __latestFor(${implRef}${options}).apply(undefined, ${forwarded});\n` +
         `}\n` +
         // A fork of a generic function fixes its type arguments: f.fork<T>().
         (tp

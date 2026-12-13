@@ -2,7 +2,7 @@
   "name": "seamscript",
   "displayName": "SeamScript",
   "description": "SeamScript (.seam.ts, .seam.tsx) in VS Code: TypeScript's completion, hover, navigation and rename through boundary, decode and latest, and SeamScript's diagnostics",
-  "version": "0.0.0",
+  "version": "0.1.3",
   "publisher": "seamscript",
   "license": "MIT",
   "private": true,

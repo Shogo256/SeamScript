@@ -54,7 +54,7 @@ describe("process.env", () => {
         "",
       ].join("\n"),
     });
-    expect(r.diagnostics.map(([, line, code]) => `${line}:${code}`)).toEqual(["2:TS2339", "3:TS2339", "4:SEAM2001", "7:SEAM2004"]);
+    expect(r.diagnostics.map(([, line, code]) => `${line}:${code}`)).toEqual(["2:TS2339", "3:SEAM2004", "4:SEAM2001", "7:SEAM2004"]);
   });
 
   it("testing or listing the whole of process.env says how to check one variable instead", () => {

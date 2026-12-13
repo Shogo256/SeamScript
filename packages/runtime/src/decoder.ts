@@ -458,6 +458,10 @@ function pcm<F extends SampleFormat, R extends number, C extends number>(format:
         // Samples already in the declared format, as posted from an AudioWorklet.
         if (v.length % channels !== 0) return new Failure(expected, `${v.length} samples, not a whole number of ${channels}-channel frames`, "frameAlignment");
         samples = v as Int16Array<ArrayBuffer> | Float32Array<ArrayBuffer>;
+      } else if (ArrayBuffer.isView(v) && !(v instanceof Uint8Array || v instanceof Int8Array || v instanceof Uint8ClampedArray || v instanceof DataView)) {
+        // Numbers of another sample type (a Float32Array for Pcm<Int16>): reading their
+        // bytes as this format would give noise, not the samples.
+        return new Failure(expected, `${describeBinary(v)} (samples of another type; send bytes, or ${format === "int16" ? "an" : "a"} ${SampleArray.name})`, "format");
       } else {
         let data = bytesIn(v);
         if (data === undefined) return new Failure(expected, describeBinary(v));

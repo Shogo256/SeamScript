@@ -1,4 +1,4 @@
-import { type Result, type Stale, STALE, type Timeout, timeout } from "./result.js";
+import { type Stale, STALE, type Timeout, timeout } from "./result.js";
 
 export type LatestCall<A extends unknown[], R> = (...args: A) => Promise<R | Stale>;
 
@@ -28,7 +28,7 @@ export interface LatestOptions {
 }
 
 // `any[]` only in the implementation signature; callers see the typed overloads.
-type AnyFn = (...args: any[]) => Promise<Result<unknown, unknown>>;
+type AnyFn = (...args: any[]) => Promise<unknown>;
 
 /**
  * Compiled form of `latest async function`. Each call gets a generation number;
@@ -37,33 +37,33 @@ type AnyFn = (...args: any[]) => Promise<Result<unknown, unknown>>;
  * it fulfilled or rejected, so superseded calls never surface an AbortError or an
  * unhandled rejection.
  */
-export function __latest<A extends unknown[], R extends Result<unknown, unknown>>(
+export function __latest<A extends unknown[], R>(
   fn: (...args: A) => Promise<R>,
 ): Latest<A, R>;
-export function __latest<A extends unknown[], R extends Result<unknown, unknown>>(
+export function __latest<A extends unknown[], R>(
   fn: (...args: [...A, AbortSignal]) => Promise<R>,
   options: LatestOptions,
 ): Latest<A, R>;
-export function __latest(fn: AnyFn, options?: LatestOptions): Latest<any[], Result<unknown, unknown>> {
+export function __latest(fn: AnyFn, options?: LatestOptions): Latest<any[], unknown> {
   const root = line(fn, options?.signal);
   return Object.assign(root.call, { fork: root.fork, within: root.within });
 }
 
-const declared = new WeakMap<AnyFn, Latest<any[], Result<unknown, unknown>>>();
+const declared = new WeakMap<AnyFn, Latest<any[], unknown>>();
 
 /**
  * Compiled form of a `latest async function` declaration. The emitted function
  * declaration stays hoisted like the original, so its wrapper cannot live in a
  * module-level const; it is created on first call and cached per implementation.
  */
-export function __latestFor<A extends unknown[], R extends Result<unknown, unknown>>(
+export function __latestFor<A extends unknown[], R>(
   fn: (...args: A) => Promise<R>,
 ): Latest<A, R>;
-export function __latestFor<A extends unknown[], R extends Result<unknown, unknown>>(
+export function __latestFor<A extends unknown[], R>(
   fn: (...args: [...A, AbortSignal]) => Promise<R>,
   options: LatestOptions,
 ): Latest<A, R>;
-export function __latestFor(fn: AnyFn, options?: LatestOptions): Latest<any[], Result<unknown, unknown>> {
+export function __latestFor(fn: AnyFn, options?: LatestOptions): Latest<any[], unknown> {
   let l = declared.get(fn);
   if (l === undefined) {
     const root = line(fn, options?.signal);
@@ -77,8 +77,18 @@ export function __latestFor(fn: AnyFn, options?: LatestOptions): Latest<any[], R
 export type LatestArgs<F extends (...args: any[]) => unknown, HasSignal extends boolean> = HasSignal extends true
   ? Parameters<F> extends [...infer A, unknown]
     ? A
-    : never
+    : WithoutOptionalLast<Parameters<F>>
   : Parameters<F>;
+
+/**
+ * `[a: string, b?: number, signal?: AbortSignal]` → `[a: string, b?: number, signal?: undefined]`.
+ * An optional last element can't be removed from a tuple type (`[...infer A, X?]` is
+ * not a pattern TypeScript has), so it becomes `undefined`: callers can't pass a
+ * signal, and the wrapper replaces whatever is in that position with its own.
+ */
+export type WithoutOptionalLast<P extends unknown[]> = Required<P> extends [...infer I, unknown]
+  ? { [K in keyof P]: K extends `${I["length"]}` ? undefined : P[K] }
+  : never;
 
 export type LatestReturn<F extends (...args: any[]) => unknown> = Promise<Awaited<ReturnType<F>> | Stale>;
 
@@ -86,7 +96,7 @@ function line(fn: AnyFn, signalIndex: number | undefined) {
   let generation = 0;
   let controller: AbortController | undefined;
 
-  const call = (...args: unknown[]): Promise<Result<unknown, unknown> | Stale> => {
+  const call = (...args: unknown[]): Promise<unknown | Stale> => {
     const gen = ++generation;
     controller?.abort();
     controller = undefined;
@@ -98,7 +108,7 @@ function line(fn: AnyFn, signalIndex: number | undefined) {
       callArgs.push(c.signal);
     }
     // The executor runs synchronously, so a synchronous throw from `fn` becomes a rejection.
-    return new Promise<Result<unknown, unknown>>((resolve) => resolve(fn(...callArgs))).then(
+    return new Promise<unknown>((resolve) => resolve(fn(...callArgs))).then(
       (value) => (gen === generation ? value : STALE),
       (error: unknown) => {
         if (gen === generation) throw error;
@@ -115,7 +125,7 @@ function line(fn: AnyFn, signalIndex: number | undefined) {
 
   const within =
     (ms: number) =>
-    (...args: unknown[]): Promise<Result<unknown, unknown> | Stale | Timeout> => {
+    (...args: unknown[]): Promise<unknown | Stale | Timeout> => {
       if (!(Number.isFinite(ms) && ms >= 0)) throw new RangeError(`within: the deadline must be a finite number of milliseconds >= 0, not ${ms}`);
       const settled = call(...args);
       const gen = generation;
@@ -145,7 +155,7 @@ function line(fn: AnyFn, signalIndex: number | undefined) {
       });
     };
 
-  const fork = (): LatestFork<unknown[], Result<unknown, unknown>> => {
+  const fork = (): LatestFork<unknown[], unknown> => {
     const l = line(fn, signalIndex);
     return Object.assign(l.call, { fork: l.fork, cancel: l.cancel, within: l.within });
   };

@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from "node:path";
 // scan all of it for export names first, about 100 ms on every run.
 import ts = require("typescript");
 import { readSeamConfig, type SeamConfig } from "./config.js";
-import { type Diagnostic, formatDiagnostic } from "./diagnostics.js";
+import { Codes, type Diagnostic, formatDiagnostic } from "./diagnostics.js";
 import { createSeamCache, createSeamProgram, defaultCompilerOptions, type SeamCache } from "./program.js";
 import { isSeamFile, transform } from "./transform.js";
 
@@ -98,7 +98,8 @@ function loadProject(args: Args): Project {
   });
   if (parsed === undefined) return { rootNames: [], options: {}, seam: {}, configErrors, directories: [dirname(configPath)] };
   const seam = readSeamConfig((parsed.raw as { seamscript?: unknown } | undefined)?.seamscript);
-  const seamErrors = seam.errors.map((messageText): ts.Diagnostic => ({ category: ts.DiagnosticCategory.Error, code: 0, file: undefined, start: undefined, length: undefined, messageText: `${configPath}: ${messageText}` }));
+  // SeamScript's own settings: code 0 marks them for print() as SEAM0001, positioned at the tsconfig.json.
+  const seamErrors = seam.errors.map((messageText): ts.Diagnostic => ({ category: ts.DiagnosticCategory.Error, code: 0, file: undefined, start: undefined, length: undefined, messageText: `${configPath}\u0000${messageText}` }));
   return {
     rootNames: args.files.length > 0 ? args.files.map((f) => resolve(f)) : parsed.fileNames,
     options: parsed.options,
@@ -120,7 +121,15 @@ const plural = (n: number) => `${n} error${n === 1 ? "" : "s"}`;
 function run(args: Args, project: Project, cache?: SeamCache): number {
   const { rootNames, options, configErrors } = project;
   if (configErrors.length > 0) {
-    console.error(ts.formatDiagnostics(configErrors, { getCanonicalFileName: (f) => f, getCurrentDirectory: () => process.cwd(), getNewLine: () => "\n" }));
+    const host = { getCanonicalFileName: (f: string) => f, getCurrentDirectory: () => process.cwd(), getNewLine: () => "\n" };
+    for (const d of configErrors) {
+      if (d.code !== 0) {
+        console.error(ts.formatDiagnostics([d], host).trimEnd());
+        continue;
+      }
+      const [file, message] = String(d.messageText).split("\u0000") as [string, string];
+      console.error(`${relative(process.cwd(), file)}: error ${Codes.config}: ${message}`);
+    }
     return -1;
   }
   const p = createSeamProgram(rootNames, options, undefined, { production: args.production, deferCore: args.deferCore, cache, checker: project.seam });

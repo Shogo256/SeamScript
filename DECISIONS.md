@@ -75,6 +75,7 @@ In development builds the compiler doesn't import `@seamscript/core`, so during 
 
 | Code | Meaning |
 |---|---|
+| SEAM0001 | A `"seamscript"` setting in tsconfig.json that seamc doesn't know or can't use |
 | SEAM1000 | Syntax error |
 | SEAM1101 | A type that can't cross a boundary |
 | SEAM1102 | A boundary can only appear at the top level of a module |
@@ -82,16 +83,21 @@ In development builds the compiler doesn't import `@seamscript/core`, so during 
 | SEAM1104 | The members of a union boundary must be boundary names |
 | SEAM1105 | A union member has no discriminant field |
 | SEAM1106 | A type that isn't a boundary is referenced as a boundary |
+| SEAM1107 | A constraint the field's type can't take, or one no value satisfies |
+| SEAM1201 | Reserved (an invalid decode target is reported as SEAM1101) |
 | SEAM1301 | A Text other than `Text<NFC>` / `Text<NFD>` |
-| SEAM1401 | A latest function can't be a generator |
+| SEAM1302 | `Pcm` / `Planar` with arguments they don't take |
+| SEAM1401 | A latest function can't be a generator, and must return a `Result` |
 | SEAM1402 | The type of a latest function's AbortSignal parameter isn't written as `AbortSignal` |
 | SEAM1403 | A `fetch` in a latest function doesn't take the function's signal |
 | SEAM2001 | Unknown flows to an exit other than decode |
 | SEAM2002 | A call that takes Unknown and returns any / unknown |
 | SEAM2003 | A source method is referenced without being called |
 | SEAM2004 | A source property is destructured |
+| SEAM2005 | A package's `any` used without a decode, or named by a type argument |
 | SEAM2101 | Access to a Text in UTF-16 units |
 | SEAM2201 | A value containing a bigint is passed to JSON.stringify |
+| SEAM9001 | Editor plugin only (a warning): the editor's TypeScript is not the version seamc checks with |
 
 ## Comparison demo decisions (`demo/`)
 
@@ -162,7 +168,7 @@ In development builds the compiler doesn't import `@seamscript/core`, so during 
 ### Findings about the language
 
 - **A React + Vite frontend can be written in it.** It is about 1,500 lines, all in `.seam.ts` / `.seam.tsx`. `seamc check` passed from the start, and inserted violations were stopped with SEAM2001 / SEAM2101. All five additions were used (boundary, decode, latest, boundary types, and `Unknown` as a type annotation for passing fetch responses and WS frames around).
-- **JSON syntax errors are outside decode**: both `res.json()` and `JSON.parse` throw on malformed input. decode returns only shape errors as values, so the app has to use try/catch (`http.seam.ts`).
+- **JSON syntax errors**: both `res.json()` and `JSON.parse` throw on malformed input. `decode T from json text` returns malformed JSON as a DecodeError (`rule: "json"`), so code that decodes a body where it reads it needs no try/catch. The app parses every body in one place (`requestJson` in `http.seam.ts`), with `res.json()` and a try/catch, because its callers decode the parsed body with different boundaries.
 - **On a WebSocket, go through `decode string from e.data`**: `e.data` is Unknown, so it can't be passed straight to `JSON.parse`. It is more work, but it distinguishes binary frames, and it did reject that fault in practice.
 - **Zod can't be used from inside `.seam.ts`**: the result of `JSON.parse` is Unknown, and passing Unknown to `safeParse(unknown)` is stopped by SEAM2001. To combine SeamScript with an existing validation library, you put that code in a separate plain `.ts` file (`cases-zod.ts` in bench).
 - **Form input can also be validated with decode**: `decode Int64 from input.value` validates a quantity with the same rules as network data. DOM input is not a source, but decode can still be used on it.
@@ -333,7 +339,7 @@ The goal was to let the frontend of a real-time voice interpretation app be writ
 - **The echo server is part of the sandbox backend** (`/voice/echo`), which already uses `ws`, so no library was added.
 - **The AudioContext is created before the first `await`** in the click handler: created after `getUserMedia`, it can stay suspended for want of a user gesture.
 - **The round trip is checked by content, not by count**: each frame carries a sequence number, the page keeps a SHA-256 of each chunk's samples as sent and compares it with what comes back under that number, and everything played goes through an AnalyserNode whose level must be above an RMS of 0.001 in at least 10 windows during playback. With the microphone replaced by zeros every hash still matches and the test fails on the level, so it can't pass on silence; flipping one byte after hashing is caught as exactly one mismatch.
-- **E2E**: the round trip runs in Chromium with a fake microphone. In this environment headless Firefox never starts an AudioContext (it stays `"suspended"` even after a trusted click, with or without the autoplay and null-audio-backend preferences), and Playwright's WebKit build has no capture device, so those runs are skipped with the reason. The rejection test (a text frame and an odd byte count come back and are rejected with `rule: "type"` and `"frameAlignment"`, and a valid chunk after them still plays) needs only the WebSocket and runs in Chromium and Firefox.
+- **E2E**: the round trip runs in Chromium with a fake microphone. In this environment headless Firefox never starts an AudioContext (it stays `"suspended"` even after a trusted click, with or without the autoplay and null-audio-backend preferences), and Playwright's WebKit build has no capture device, so those runs are skipped with the reason. The rejection test (a frame too short to hold a header, a text frame and an odd byte count are rejected with `rule: "length"`, `"type"` and `"frameAlignment"`, and a valid chunk after them still plays) needs only the WebSocket and runs in Chromium and Firefox.
 
 ## Keeping output stable across compiler versions
 
@@ -374,6 +380,19 @@ Raised by a user's list of language proposals. Of the five, two already worked a
 - **The line stays at "losing the mark", not "carrying it".** Carrying Unknown in places typed Unknown was always allowed (the outflow allowlist); what is refused is any place that would let it be read without decode. The lib's `Response` is one: its `json()` is `any`.
 - **`Unknown.of` is not restricted to tests.** Going from a value to Unknown can only remove uses, so it opens no hole; a warning outside tests would need a notion of "test file" the compiler does not have, for no safety gain. It is easy to find by name.
 - **SEAM2001's origin is followed through `const` declarations in the same file only.** A `let` may have been reassigned, and a parameter's origin is at each call site; naming a wrong origin would be worse than naming none. The line is filled in by the caller (`withOriginLine`), as only `seamc` and the editor plugin can map positions in the transformed file back to the source. The path into a value that holds Unknown (`res.json()`, `box.inner[i]`) is found by the same walk as `mentionsUnknown`, through unions, awaited types, array elements, properties and call results.
+
+## Gaps closed after 0.1.3
+
+- **`JSON.parse` with a reviver is SEAM2001.** The reviver receives every parsed value as `any` before anything is checked, so it was a way around decode. Tracking the reviver's parameter as Unknown (as `fs.readFile`'s callback data is) would still leave `this` (the holder object, also `any`) and would make the usual `(k, v) => v` an error for returning Unknown into `any`. A reviver has no use decode doesn't cover, so it is refused outright, with the advice to convert values after decoding.
+- **A type argument on a library's `any`-defaulting type parameter is SEAM2005.** `get<Customer>(url)` on `get<T = any>(url): Promise<Res<T>>`, or the same type inferred from an annotated variable (`const r: Res<Customer> = await get(url)`), only names the type of data nobody checked, like `as`. Reported when the parameter defaults to `any` (or is built from one that does, as axios's `R = AxiosResponse<T>`), reaches the return type, and appears in no parameter type: a type parameter that a value passed in determines (`post<T = any>(url, body: T)`) is the caller's own data and stays allowed. Found with `getTypeArgumentsForResolvedSignature`, so inferred arguments are seen as well as written ones. `"externalAny": "allow"` turns it off with the rest of SEAM2005. Only `any` defaults are covered, matching what `externalAny` means; a library's `unknown` is left to TypeScript.
+- **`const { PORT } = process.env` is SEAM2004** with a hint to decode `process.env.PORT`, instead of TypeScript's TS2339 on `Unknown`. `process.env` is then not wrapped, so the destructured names are plain strings, but the error stops the build.
+- **A latest function that doesn't return a Result is SEAM1401** at the function, saying what it returns. The runtime's `__latest` / `__latestFor` no longer constrain the result type, so TypeScript's own errors on the generated wrapper (three of them, naming helper types, at the `latest` keyword) no longer appear for this.
+- **An optional AbortSignal parameter works**: with `signal?: AbortSignal` or `signal: AbortSignal = ...`, the wrapper's parameter type (`LatestArgs`) made every call an error, because `[...infer A, unknown]` doesn't match a tuple whose last element is optional. That element now becomes `undefined` in the wrapper's parameters (`WithoutOptionalLast`): an optional element can't be removed from a tuple type, and callers still can't pass a signal. Making the parameter required in the emitted implementation instead would be an error after an earlier optional parameter. The wrapper then forwards its arguments as `args as never` (the implementation's own parameter list has no `undefined` in that position); the checker recognizes that one generated call to the runtime's `__latestFor`, so a latest function can still take `Unknown` arguments.
+- **Lib types in a boundary field or decode target are SEAM1101 with what to use instead** (`Date` → `Zoned`, `bigint` → `Int64`, `ArrayBuffer` / `Uint8Array` → `Bytes`, `Map`, `Set`, `URL`, `RegExp`, `Blob`, `object`), instead of TypeScript's TS2740 on the emitted decoder reference. The generic SEAM1101 message lists `Bytes`, `Pcm` and `Planar`, and a union decode target gets a message about decode targets (with the advice to declare a union boundary), not about boundaries.
+- **Errors in tsconfig.json's `"seamscript"` settings are SEAM0001**, printed as `tsconfig.json: error SEAM0001: ...`. They were printed through TypeScript's formatter with code 0 (`error TS0`).
+- **`Pcm` refuses a typed array of another sample type** (`rule: "format"`): a `Float32Array` given to `Pcm<Int16, ...>` was read as its bytes, which is noise, while `Pcm.of` refused it. Bytes are an ArrayBuffer, a `Uint8Array` / `Int8Array` / `Uint8ClampedArray` or a `DataView`; any other typed array must be the declared format's.
+- **While the core is loading or after it failed, ASCII still normalizes**: every ASCII string is its own NFC and NFD in every Unicode version, so `Text.nfc`, `Text.nfd` and decoding a Text field return ASCII as is instead of throwing `CoreUnavailableError`. With the grapheme shortcut that was already there, every Text operation on printable ASCII works without the core, as the READMEs say.
+- **The VS Code extension and the `seamscript-core` crate carry the release's version, like the npm packages.
 
 ## Open questions
 

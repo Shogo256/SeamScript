@@ -176,8 +176,9 @@ forked.cancel();
 // @ts-expect-error only forks can be cancelled
 search.cancel();
 
-// @ts-expect-error latest functions must return a Result
-__latest(async () => 1);
+// The runtime's type takes any result: seamc reports a latest function that
+// doesn't return a Result at the function itself (SEAM1401), in its own words.
+void __latest(async () => 1);
 
 // within: the deadline adds Timeout to what a call can resolve to, and keeps the caller's arguments.
 async function useWithin() {

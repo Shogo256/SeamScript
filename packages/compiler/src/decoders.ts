@@ -116,6 +116,26 @@ export function literalSet(node: t.TSType): string[] | undefined {
 }
 
 const UNION_RULE = 'Unions in a boundary are limited to literal unions ("a" | "b") and T | null.';
+const DECODE_UNION_RULE = 'Unions in a decode target are limited to literal unions ("a" | "b") and T | null; for anything else, declare a union boundary (`boundary Name = A | B`) and decode that.';
+const unionRule = (site: Site) => (site.kind === "decode" ? DECODE_UNION_RULE : UNION_RULE);
+
+const ALLOWED = "Allowed: string, number, boolean, null, Int64, Decimal, Zoned, Text<NFC|NFD>, Bytes, Pcm, Planar, string or number literals, boundary names, T[], T | null.";
+
+// Types of TypeScript's lib that values from outside are often given, and what to declare instead.
+const LIB_TYPES: Record<string, string> = {
+  Date: "For a timestamp, declare the field Zoned (an ISO 8601 time with its UTC offset) and convert it after decoding (`Zoned.toDate`).",
+  bigint: "For an integer beyond 2^53, declare the field Int64.",
+  BigInt: "For an integer beyond 2^53, declare the field Int64.",
+  ArrayBuffer: "For binary data, declare the field Bytes.",
+  Uint8Array: "For binary data, declare the field Bytes.",
+  Blob: "A Blob is read asynchronously: read it with `await blob.arrayBuffer()` and decode that as Bytes.",
+  URL: "For a URL, declare the field string (with `matches /^https:\\/\\//` if it must be one) and construct the URL after decoding.",
+  RegExp: "Declare the field string and build the RegExp after decoding.",
+  Map: "Declare the field as a boundary of its own, or an array of entries.",
+  Set: "Declare the field as an array (T[]).",
+  Object: "Give the field its actual type, or a boundary of its own for nested data.",
+  object: "Give the field its actual type, or a boundary of its own for nested data.",
+};
 
 export function decoderFor(node: t.TSType, scope: DecoderScope, site: Site): string | undefined {
   switch (node.type) {
@@ -155,8 +175,7 @@ export function decoderFor(node: t.TSType, scope: DecoderScope, site: Site): str
       scope.report(
         node,
         Codes.boundaryFieldType,
-        `\`${text(scope, node)}\` cannot cross a boundary. Allowed: string, number, boolean, null, ` +
-          "Int64, Decimal, Zoned, Text<NFC|NFD>, string or number literals, boundary names, T[], T | null.",
+        `\`${text(scope, node)}\` cannot cross a boundary. ${LIB_TYPES[text(scope, node)] ?? ALLOWED}`,
       );
       return undefined;
   }
@@ -169,14 +188,14 @@ function unionDecoder(node: t.TSUnionType, scope: DecoderScope, site: Site): str
   const literals = literalSet({ ...node, types: rest } as t.TSUnionType);
   let inner: string | undefined;
   if (rest.length === 0) {
-    scope.report(node, Codes.boundaryFieldType, UNION_RULE);
+    scope.report(node, Codes.boundaryFieldType, unionRule(site));
     return undefined;
   } else if (literals !== undefined) {
     inner = `__b.literal(${literals.join(", ")})`;
   } else if (rest.length === 1 && nullable) {
     inner = decoderFor(rest[0]!, scope, site);
   } else {
-    scope.report(node, Codes.boundaryFieldType, UNION_RULE);
+    scope.report(node, Codes.boundaryFieldType, unionRule(site));
     return undefined;
   }
   return inner && (nullable ? `__b.nullable(${inner})` : inner);
@@ -215,6 +234,10 @@ function referenceDecoder(node: t.TSTypeReference, scope: DecoderScope, site: Si
     return undefined;
   }
   const ref = text(scope, node.typeName);
+  if (name !== undefined && name in LIB_TYPES && !scope.boundaries.has(name) && !scope.otherTypes.has(name)) {
+    scope.report(node, Codes.boundaryFieldType, `${name} cannot cross a boundary: it is not a type JSON or a message can carry. ${LIB_TYPES[name]}`);
+    return undefined;
+  }
   if (name !== undefined && scope.otherTypes.has(name)) {
     scope.report(node, Codes.notABoundary, `${name} is a type, not a boundary: only boundaries carry a decoder. Declare it with \`boundary ${name} { ... }\` instead of \`type\` or \`interface\`.`);
     return undefined;

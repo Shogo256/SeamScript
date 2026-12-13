@@ -150,9 +150,9 @@ Intel Core i7-8550U (8 cores), Node 24.18, Chromium 149 / Firefox 151 / WebKit 2
 
 ### 1. Can you write a frontend in it? Yes
 
-- The app is 1,515 lines of `.seam.ts` / `.seam.tsx` only (React 19 + Vite 8). `seamc check` passes, and introducing a violation stops it with SEAM2001 / SEAM2101.
+- The app is 1,523 lines of `.seam.ts` / `.seam.tsx` only (React 19 + Vite 8). `seamc check` passes, and introducing a violation stops it with SEAM2001 / SEAM2101.
 - The production build runs on the WASM core (Unicode 17.0.0) in all 3 browsers. Inside the browser it passes all of the official Unicode 17.0.0 test data (766 grapheme cases, 20,034 normalization lines). On the same data, the browsers' own ICU passes everything in Chromium 149 and Firefox 151, but **WebKit 26.5 is at the level of Unicode 16** (graphemes 756/766, normalization 19,872/20,034).
-- The same features take 1,260 lines in TS + Zod. The SeamScript version is longer because of validation the TS version doesn't do (Int64, Decimal, Zoned, Text normalization), the start-up check with `Text.status`, and the like.
+- The same features take 1,268 lines in TS + Zod. The SeamScript version is longer because of validation the TS version doesn't do (Int64, Decimal, Zoned, Text normalization), the start-up check with `Text.status`, and the like.
 - What the app needs beyond the five constructs lives in the runtime, not the syntax (`Decimal.add/sub/mul/div/round`, `Text.status`).
 - **It works in the editor too**: a stock TS server reads `.seam.ts` as plain TS, so in this app 14 of 15 files show errors (151 syntax, 366 type) and type information is lost. With the tsserver plugin (`packages/ts-plugin`; in VS Code, the `packages/vscode` extension) the count drops to 0, and completion, type display, go to definition and rename work through `boundary` and `decode` (see the editor-support section of DECISIONS.md).
 

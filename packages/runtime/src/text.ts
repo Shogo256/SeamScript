@@ -103,6 +103,8 @@ export function __coreFailed(cause: unknown): void {
 // Printable ASCII never joins into larger clusters in any Unicode version, so
 // every code unit is a cluster, with or without Unicode data.
 const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
+// ASCII is its own NFC and NFD in every Unicode version: no ASCII character decomposes or composes.
+const ASCII = /^[\x00-\x7f]*$/;
 
 function asciiBoundaries(s: string, limit: number): number[] {
   const n = Math.min(limit, s.length);
@@ -152,7 +154,8 @@ const fallback: Backend = {
 
 // After a failed load only what needs no Unicode data still works.
 const unavailable: Backend = {
-  normalize() {
+  normalize(s) {
+    if (ASCII.test(s)) return s;
     throw new CoreUnavailableError(coreFailure?.cause);
   },
   graphemeCount(s) {
@@ -167,7 +170,8 @@ const unavailable: Backend = {
 
 // While @seamscript/core/deferred loads: like a failed load, but awaiting Text.ready fixes it.
 const loading: Backend = {
-  normalize() {
+  normalize(s) {
+    if (ASCII.test(s)) return s;
     throw new CoreUnavailableError(undefined, true);
   },
   graphemeCount(s) {

@@ -58,8 +58,9 @@ A declared method that returns a promise gives `Promise<Unknown>`. `seamc`, the 
 
 | Code | Meaning |
 |---|---|
+| SEAM0001 | A setting in tsconfig.json's `"seamscript"` object that `seamc` doesn't know, or a value it can't use (an unknown edition, `"externalAny": "no"`) |
 | SEAM1000 | Syntax error |
-| SEAM1101 | A type that can't cross a boundary (in a field or as a decode target: functions, any, generic types, and so on) |
+| SEAM1101 | A type that can't cross a boundary (in a field or as a decode target: functions, any, generic types, lib types such as `Date`, and so on) |
 | SEAM1102 | A boundary can only appear at the top level of a module |
 | SEAM1103 | A boundary can contain only fields |
 | SEAM1104 | A union boundary that lists boundaries can list only boundaries (`boundary Event = Paid \| Int64`). A boundary of a field type alone, `boundary Chunk = Pcm<Int16, 16000, 1>`, is not a union boundary |
@@ -69,15 +70,15 @@ A declared method that returns a promise gives `Promise<Unknown>`. `seamc`, the 
 | SEAM1201 | Reserved (an invalid decode target is reported as SEAM1101) |
 | SEAM1301 | A Text other than `Text<NFC>` / `Text<NFD>` |
 | SEAM1302 | `Pcm` / `Planar` with arguments they don't take (`Pcm<Int24, 16000, 1>`, a rate that isn't a positive whole number, `Planar<Int16, 1>`) |
-| SEAM1401 | A latest function can't be a generator |
+| SEAM1401 | A latest function can't be a generator, and must return a `Result` |
 | SEAM1402 | The type of a latest function's AbortSignal parameter isn't written as `AbortSignal` |
 | SEAM1403 | A `fetch` in a latest function doesn't take the function's signal |
-| SEAM2001 | Unknown flows to an exit other than decode (`as`, assignment to `unknown` or `any`, templates, `+`, `in`, `throw`, and so on) |
+| SEAM2001 | Unknown flows to an exit other than decode (`as`, assignment to `unknown` or `any`, templates, `+`, `in`, `throw`, a `JSON.parse` reviver, and so on) |
 | SEAM2002 | A call that takes Unknown and returns any / unknown |
 | SEAM2003 | A method that is a source of outside data is referenced without being called |
-| SEAM2004 | A property that is a source of outside data is destructured |
-| SEAM2005 | A package's `any` is used without a decode (with `"externalAny": "unknown"`, the default) |
-| SEAM2101 | Access to a Text in UTF-16 units (`.length`, indexing, `.slice`, and so on) |
+| SEAM2004 | A property that is a source of outside data is destructured (`const { data } = event`, `const { PORT } = process.env`) |
+| SEAM2005 | A package's `any` is used without a decode, or given a type by a type argument (`get<User>(url)`) where the package defaults it to `any` (with `"externalAny": "unknown"`, the default) |
+| SEAM2101 | Access to a Text in UTF-16 units: `.length`, indexing, or a string method read without calling it. Calling one (`t.slice(0, 3)`) is a TypeScript error instead, since those methods are `never` on Text |
 | SEAM2201 | A value containing a bigint is passed to `JSON.stringify` (pass `Order.encode(o)` instead) |
 | SEAM9001 | Editor plugin only, a warning: the editor's TypeScript is not the version `seamc` checks with (5.9), so the type errors it shows can differ from `seamc check` |
 

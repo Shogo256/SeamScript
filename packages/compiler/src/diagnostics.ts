@@ -14,6 +14,8 @@ export interface Diagnostic {
 }
 
 export const Codes = {
+  /** A setting in tsconfig.json's "seamscript" object that seamc doesn't know or can't use. */
+  config: "SEAM0001",
   syntax: "SEAM1000",
   boundaryFieldType: "SEAM1101",
   boundaryPlacement: "SEAM1102",

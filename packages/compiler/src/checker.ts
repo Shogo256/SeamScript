@@ -269,7 +269,18 @@ export function createChecker(ts: typeof import("typescript"), options: CheckerO
           // process.env.X is read, unless it is written or deleted; process.env alone is read whole.
           const outer = expr.parent;
           const member = (ts.isPropertyAccessExpression(outer) || ts.isElementAccessExpression(outer)) && outer.expression === expr;
-          if (!member) sites.push({ start: expr.getStart(file), end: expr.getEnd(), async: false });
+          if (!member && ts.isVariableDeclaration(outer) && outer.initializer === expr && ts.isObjectBindingPattern(outer.name)) {
+            // const { PORT } = process.env  — each binding would be an unchecked variable.
+            const first = outer.name.elements[0];
+            const key = first && (first.propertyName ?? first.name);
+            const example = key && (ts.isIdentifier(key) || ts.isStringLiteral(key)) ? key.text : "PORT";
+            findings.push({
+              pos: outer.name.getStart(file),
+              end: outer.name.getEnd(),
+              code: Codes.sourceDestructure,
+              message: `Destructuring process.env would skip marking each variable Unknown; read it as a property and decode it (\`decode string from process.env.${example}\`).`,
+            });
+          } else if (!member) sites.push({ start: expr.getStart(file), end: expr.getEnd(), async: false });
           else if (!isAssignmentTarget(outer) && !ts.isDeleteExpression(outer.parent)) sites.push({ start: outer.getStart(file), end: outer.getEnd(), async: false });
         } else if (source.kind === "callback") {
           const call = expr.parent;
@@ -298,6 +309,16 @@ export function createChecker(ts: typeof import("typescript"), options: CheckerO
           if (ts.isCallExpression(call) && call.expression === expr) {
             const async = source.kind === "async" || (!SOURCES.has(source.name) && isAsync(call));
             sites.push({ start: call.getStart(file), end: call.getEnd(), async });
+            // JSON.parse(text, reviver) hands every parsed value to the reviver as `any`, before anything is checked.
+            const reviver = source.name === "JSON.parse" ? call.arguments[1] : undefined;
+            if (reviver !== undefined) {
+              findings.push({
+                pos: reviver.getStart(file),
+                end: reviver.getEnd(),
+                code: Codes.unknownFlow,
+                message: "JSON.parse passes every parsed value to its reviver unchecked (as `any`); parse without a reviver and decode the result (`decode T from json text`), converting values after the decode.",
+              });
+            }
           } else {
             findings.push({
               pos: expr.getStart(file),
@@ -870,10 +891,121 @@ export function createChecker(ts: typeof import("typescript"), options: CheckerO
       );
     };
 
+    /**
+     * `get<Customer>(url)` on a library function declared `get<T = any>(url): Promise<Res<T>>`:
+     * the type argument (written, or inferred from where the result goes) only names
+     * the type of data nobody checked. Reported for a type parameter that defaults to
+     * `any`, reaches the return type, and appears in no parameter (so it can only come
+     * from the caller's say-so, never from a value passed in).
+     */
+    const checkLibraryTypeArguments = (call: ts.CallExpression) => {
+      const signature = checker.getResolvedSignature(call);
+      const decl = signature?.getDeclaration();
+      if (signature === undefined || decl === undefined || !decl.typeParameters?.length) return;
+      const library = libraryOf(decl);
+      if (library === undefined) return;
+      const params = decl.typeParameters;
+      const mentions = (node: ts.Node | undefined, names: Set<string>): boolean => {
+        if (node === undefined) return false;
+        if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && names.has(node.typeName.text)) return true;
+        return ts.forEachChild(node, (child) => mentions(child, names) || undefined) ?? false;
+      };
+      // The type parameters the result is built from: named in the return type, or in the default of one that is.
+      const returned = new Set(params.filter((p) => mentions(decl.type, new Set([p.name.text]))).map((p) => p.name.text));
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const p of params) {
+          if (!returned.has(p.name.text) && params.some((q) => returned.has(q.name.text) && mentions(q.default, new Set([p.name.text])))) {
+            returned.add(p.name.text);
+            grew = true;
+          }
+        }
+      }
+      // Defaulting to any: `T = any`, or built from one that does (`R = Res<T>`).
+      const anyDefault = new Set(params.filter((p) => p.default?.kind === ts.SyntaxKind.AnyKeyword).map((p) => p.name.text));
+      for (let grew = true; grew; ) {
+        grew = false;
+        for (const p of params) {
+          if (!anyDefault.has(p.name.text) && mentions(p.default, anyDefault)) {
+            anyDefault.add(p.name.text);
+            grew = true;
+          }
+        }
+      }
+      /** Whether `any` is still in the type (Res<any>: the default, left alone). */
+      const hasAny = (t: ts.Type, depth = 0): boolean => {
+        if (t.flags & ts.TypeFlags.Any) return true;
+        if (depth > 2) return false;
+        if (t.isUnionOrIntersection()) return t.types.some((x) => hasAny(x, depth + 1));
+        if (t.flags & ts.TypeFlags.Object && (t as ts.ObjectType).objectFlags & ts.ObjectFlags.Reference) {
+          return checker.getTypeArguments(t as ts.TypeReference).some((x) => hasAny(x, depth + 1));
+        }
+        return false;
+      };
+      const args = checker.getTypeArgumentsForResolvedSignature(signature) ?? [];
+      params.some((p, i) => {
+        const arg = args[i];
+        if (!anyDefault.has(p.name.text) || !returned.has(p.name.text) || arg === undefined || hasAny(arg)) return false;
+        if (decl.parameters.some((param) => mentions(param.type, new Set([p.name.text])))) return false;
+        const written = call.typeArguments?.[i];
+        const callee = call.expression.getText(file);
+        report(
+          written ?? call,
+          Codes.externalAny,
+          `${library} ${p.default?.kind === ts.SyntaxKind.AnyKeyword ? "declares" : "builds"} ${p.name.text} ${p.default?.kind === ts.SyntaxKind.AnyKeyword ? "as" : "from"} \`any\` unless the caller names it, so ${written ? `\`${written.getText(file)}\` here` : `the type ${show(arg)} inferred from where the result goes`} only asserts the type of data nobody checked; ${written ? `call \`${callee}\` without it` : "leave the result untyped"} and decode it (\`decode T from ...\`). Set "externalAny": "allow" in tsconfig.json's "seamscript" settings to let library \`any\` through.`,
+        );
+        return true;
+      });
+    };
+
+    /** A latest function returns a Result: Stale is told apart from a value by `ok`, so the body's value must carry one. */
+    const checkLatestResult = (call: ts.CallExpression) => {
+      if (call.arguments.length === 0 || !ts.isIdentifier(call.expression) || call.expression.text !== "__latestFor") return;
+      const target = call.arguments[0]!;
+      const name = ts.isExpressionWithTypeArguments(target) ? target.expression : target;
+      const decl = checker.getSymbolAtLocation(name)?.valueDeclaration;
+      if (decl === undefined || !ts.isFunctionDeclaration(decl) || latestChecked.has(decl)) return;
+      latestChecked.add(decl);
+      const signature = checker.getSignatureFromDeclaration(decl);
+      if (signature === undefined) return;
+      const value = checker.getAwaitedType(signature.getReturnType()) ?? signature.getReturnType();
+      if (value.flags & (ts.TypeFlags.Any | ts.TypeFlags.Never)) return;
+      const isResult = (t: ts.Type) => {
+        const ok = checker.getPropertyOfType(t, "ok");
+        return ok !== undefined && (checker.getTypeOfSymbol(ok).flags & ts.TypeFlags.BooleanLike) !== 0;
+      };
+      if ((value.isUnion() ? value.types : [value]).every(isResult)) return;
+      report(
+        decl.name ?? decl,
+        Codes.latestShape,
+        `A latest function returns a Result (\`ok(value)\`, \`err(error)\` or what \`decode\` gives), so that its callers can tell a value from Stale; this one returns ${show(value)}. Return \`ok(...)\` instead.`,
+      );
+    };
+    const latestChecked = new Set<ts.Node>();
+
+    /**
+     * The compiled wrapper of a latest function with an optional AbortSignal forwards
+     * its arguments as `__latestFor(f__impl, ...).apply(undefined, args as never)`:
+     * the arguments go to the function they were typed from, so nothing is erased.
+     */
+    const isLatestForwarding = (node: ts.AsExpression | ts.TypeAssertion): boolean => {
+      const call = node.parent;
+      if (!ts.isCallExpression(call) || call.arguments[1] !== node || !ts.isIdentifier(node.expression) || node.expression.text !== "args") return false;
+      const apply = call.expression;
+      if (!ts.isPropertyAccessExpression(apply) || apply.name.text !== "apply" || !ts.isCallExpression(apply.expression)) return false;
+      const callee = apply.expression.expression;
+      if (!ts.isIdentifier(callee) || callee.text !== "__latestFor") return false;
+      let symbol = checker.getSymbolAtLocation(callee);
+      if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+      return (symbol?.declarations ?? []).some((d) => runtime?.isRuntimeDeclaration(d) === true);
+    };
+
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
         checkLatestSignal(node);
         checkLatestFetch(node);
+        checkLatestResult(node);
+        if (options.externalAny !== "allow") checkLibraryTypeArguments(node);
       }
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         const args = node.arguments ?? ts.factory.createNodeArray();
@@ -951,7 +1083,7 @@ export function createChecker(ts: typeof import("typescript"), options: CheckerO
         else checkValue(node.expression);
       } else if (ts.isJsxExpression(node)) {
         checkValue(node.expression);
-      } else if (ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+      } else if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && !isLatestForwarding(node)) {
         const source = typeOf(node.expression);
         const target = typeOf(node.type);
         if (narrowedUnknown(node.expression)) {

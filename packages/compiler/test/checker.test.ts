@@ -298,6 +298,31 @@ it("emits the wrappers so the plain output keeps the Unknown types", () => {
 });
 
 describe("latest", () => {
+  it("reports a body that doesn't return a Result, at the function", () => {
+    const source = `export latest async function n(q: string) {
+  return q.length;
+}
+export latest async function r(q: string) {
+  return { ok: true as const, value: q.length };
+}
+export const a = n("x");
+`;
+    expect(codesByLine(source)).toEqual([[1, "SEAM1401"]]);
+  });
+
+  it("supplies an optional or defaulted AbortSignal, which callers leave out", () => {
+    const source = `export latest async function s(q: string, page?: number, signal?: AbortSignal) {
+  return { ok: true as const, value: q + String(page) + String(signal?.aborted) };
+}
+export latest async function d(q: string, signal: AbortSignal = new AbortController().signal) {
+  return { ok: true as const, value: q + String(signal.aborted) };
+}
+export const a = [s("x"), s("x", 2), d("y")];
+export const b = s("x", 2, new AbortController().signal);
+`;
+    expect(codesByLine(source)).toEqual([[8, "TS2345"]]);
+  });
+
   it("reports an AbortSignal parameter written through an alias, once", () => {
     const source = `type Sig = AbortSignal;
 export latest async function search(q: string, signal: Sig): Promise<Result<string, string>> {
@@ -345,4 +370,15 @@ search.within(1000)("x");
       [9, "SEAM1403"],
     ]);
   });
+});
+
+it("lets a latest function with an optional AbortSignal take Unknown, and still checks what it does with it", () => {
+  const source = `export latest async function u(v: Unknown, signal?: AbortSignal) {
+  void signal;
+  return decode string from v;
+}
+export const b = u(JSON.parse("1"));
+export const c = (v: Unknown) => v as never;
+`;
+  expect(codesByLine(source)).toEqual([[6, "SEAM2001"]]);
 });

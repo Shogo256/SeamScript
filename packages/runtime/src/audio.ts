@@ -57,7 +57,7 @@ export const Pcm = {
    */
   of<F extends SampleFormat, R extends number, C extends number>(format: F, sampleRate: R, channels: C, samples: Samples<F>): Pcm<F, R, C> {
     const Array = format === "int16" ? Int16Array : Float32Array;
-    if (!(samples instanceof Array)) throw new TypeError(`Pcm.of: ${format} samples must be a ${Array.name}`);
+    if (!(samples instanceof Array)) throw new TypeError(`Pcm.of: ${format} samples must be ${format === "int16" ? "an" : "a"} ${Array.name}`);
     if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0) throw new RangeError(`Pcm.of: sample rate ${sampleRate} is not a positive integer`);
     if (!Number.isSafeInteger(channels) || channels <= 0) throw new RangeError(`Pcm.of: channel count ${channels} is not a positive integer`);
     if (samples.length % channels !== 0) throw new RangeError(`Pcm.of: ${samples.length} samples are not a whole number of ${channels}-channel frames`);

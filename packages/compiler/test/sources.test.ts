@@ -153,6 +153,17 @@ describe("sources the project declares", () => {
   });
 });
 
+it("refuses a JSON.parse reviver, which receives the parsed values unchecked", () => {
+  const source = [
+    "export function f(text: string) {",
+    "  return JSON.parse(text, (_k, v) => { const s: string = v; return s; });",
+    "}",
+    "export const g = (text: string) => decode string from JSON.parse(text);",
+    "",
+  ].join("\n");
+  expect(codes({ "a.seam.ts": source })).toEqual([["a.seam.ts", 2, "SEAM2001"]]);
+});
+
 describe("any declared by a library", () => {
   const http = {
     "node_modules/fakehttp/package.json": '{ "name": "fakehttp", "types": "index.d.ts" }',
@@ -177,16 +188,45 @@ describe("any declared by a library", () => {
     expect(codes(use(body)).map(([, , code]) => code)).toEqual(["SEAM2005"]);
   });
 
-  it("accepts it decoded, typed by the caller, or the project's own any", () => {
+  it("accepts it decoded, or the project's own any", () => {
     const body = [
       "  const r = await get('/x');",
       "  const p = decode P from r.data;",
-      "  const typed = (await get<{ a: string }>('/x')).data.a;",
       "  const status: number = r.status;",
       "  const mine: any = 1;",
-      "  return [p, typed, status, mine.a];",
+      "  return [p, status, mine.a];",
     ].join("\n");
     expect(codes(use(body))).toEqual([]);
+  });
+
+  it("rejects naming the type of the any with a type argument, written or inferred (SEAM2005)", () => {
+    const files = {
+      "node_modules/fakeclient/package.json": '{ "name": "fakeclient", "types": "index.d.ts" }',
+      "node_modules/fakeclient/index.d.ts": [
+        "export interface Res<T = any> { data: T }",
+        "export function get<T = any, R = Res<T>>(url: string): Promise<R>;",
+        "export function post<T = any>(url: string, body: T): Promise<void>;",
+        "export function make<T = string>(): T;",
+        "",
+      ].join("\n"),
+      "a.seam.ts": [
+        'import { get, post, make, type Res } from "fakeclient";',
+        "interface C { a: string }",
+        "export async function f() {",
+        "  const written = (await get<C>('/x')).data.a;",
+        "  const inferred: Res<C> = await get('/x');",
+        "  await post<C>('/x', { a: 'y' });",
+        "  const fine = make<number>();",
+        "  return [written, inferred, fine];",
+        "}",
+        "",
+      ].join("\n"),
+    };
+    expect(codes(files)).toEqual([
+      ["a.seam.ts", 4, "SEAM2005"],
+      ["a.seam.ts", 5, "SEAM2005"],
+    ]);
+    expect(codes(files, { checker: { externalAny: "allow" } })).toEqual([]);
   });
 
   it("leaves JSX tag names alone (asking about them would invent errors)", () => {

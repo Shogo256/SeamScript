@@ -246,6 +246,24 @@ describe("decode", () => {
 
   it("rejects targets that cannot be decoded", () => {
     expect(codes("const r = decode any from v;")).toEqual(["SEAM1101"]);
+    const union = run("const r = decode (string | number) from v;").diagnostics;
+    expect(union.map((d) => d.code)).toEqual(["SEAM1101"]);
+    expect(union[0]!.message).toMatch(/^Unions in a decode target are limited/);
+  });
+
+  it("says what to declare instead of a lib type", () => {
+    for (const [field, hint] of [
+      ["at: Date", /declare the field Zoned/],
+      ["n: bigint", /declare the field Int64/],
+      ["b: Uint8Array", /declare the field Bytes/],
+      ["s: Set<string>", /Generic types/],
+    ] as const) {
+      const d = run(`boundary X { ${field} }`).diagnostics;
+      expect(d.map((x) => x.code), field).toEqual(["SEAM1101"]);
+      expect(d[0]!.message, field).toMatch(hint);
+    }
+    // A boundary of the same name is the boundary.
+    expect(codes("boundary Date { iso: string }\nboundary X { at: Date }")).toEqual([]);
   });
 });
 

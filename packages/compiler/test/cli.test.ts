@@ -119,3 +119,15 @@ it("vite plugin: compiles .seam.ts modules and leaves others", () => {
   expect(transform.call(ctx, "export {}", "/src/a.ts")).toBeNull();
   expect(() => transform.call(ctx, "boundary X { a: any }", "/src/b.seam.ts")).toThrow(/SEAM1101/);
 });
+
+it("check: a SeamScript setting it can't use is SEAM0001, at the tsconfig.json, with exit 2", () => {
+  const errors = quiet();
+  const [config] = project({
+    "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true, noEmit: true }, include: ["*.seam.ts"], seamscript: { source: ["A.b"] } }),
+    "a.seam.ts": "export const n = 1;\n",
+  });
+  expect(main(["check", "-p", config!])).toBe(2);
+  expect(errors.join("\n")).toMatch(/tsconfig\.json: error SEAM0001: Unknown setting "seamscript\.source"/);
+  expect(errors.join("\n")).not.toMatch(/TS0/);
+  vi.restoreAllMocks();
+});

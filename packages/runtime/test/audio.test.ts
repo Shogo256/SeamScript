@@ -112,6 +112,16 @@ describe("Pcm from plain bytes", () => {
     expect(failure(stereoFloat, new Float32Array(3))).toMatchObject({ rule: "frameAlignment", actual: "3 samples, not a whole number of 2-channel frames" });
   });
 
+  it("refuses a typed array of another sample type, but takes bytes in any byte view", () => {
+    expect(failure(mono, new Float32Array(320))).toMatchObject({ rule: "format", actual: "Float32Array (samples of another type; send bytes, or an Int16Array)" });
+    expect(failure(stereoFloat, new Int16Array(4))).toMatchObject({ rule: "format" });
+    expect(failure(mono, new Int32Array(2))).toMatchObject({ rule: "format" });
+    for (const view of [new Int8Array(4), new Uint8ClampedArray(4), new DataView(new ArrayBuffer(4))]) {
+      const r = mono.decode(view);
+      expect(r.ok && r.value.frames).toBe(2);
+    }
+  });
+
   it("reports bytes that are not whole frames", () => {
     expect(failure(mono, new Uint8Array(5))).toEqual({
       kind: "decode",

@@ -114,10 +114,10 @@ describe("core", () => {
     const cause = new Error("CSP blocked WebAssembly");
     rt.__coreFailed(cause);
     expect(rt.Text.status).toBe("failed");
-    expect(() => rt.Text.nfc("x")).toThrow(rt.CoreUnavailableError);
-    expect(() => rt.__decode(rt.__b.text("NFC"), "x")).toThrow(rt.CoreUnavailableError);
+    expect(() => rt.Text.nfc("é")).toThrow(rt.CoreUnavailableError);
+    expect(() => rt.__decode(rt.__b.text("NFC"), "é")).toThrow(rt.CoreUnavailableError);
     try {
-      rt.Text.nfc("x");
+      rt.Text.nfc("é");
     } catch (e) {
       expect((e as Error).cause).toBe(cause);
     }
@@ -125,5 +125,9 @@ describe("core", () => {
     expect(rt.__decode(rt.__b.int64, 1)).toEqual({ ok: true, value: 1n });
     // Printable ASCII needs no segmentation, so it keeps working.
     expect(rt.Text.length("abc" as never)).toBe(3);
+    // ASCII is its own NFC and NFD, so it normalizes and decodes without the core.
+    expect(rt.Text.nfc("x", "y")).toBe("xy");
+    expect(rt.Text.nfd("tab\there")).toBe("tab\there");
+    expect(rt.__decode(rt.__b.text("NFC"), "x")).toEqual({ ok: true, value: "x" });
   });
 });
